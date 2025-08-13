@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TM Info Session Booking - POC</title>
+    
+    <!-- Content Security Policy for Intercom - GitHub Pages compatible -->
+    <meta http-equiv="Content-Security-Policy" content="
+        script-src 'self' 'unsafe-inline' https://app.intercom.io https://widget.intercom.io https://js.intercomcdn.com https://static.intercomassets.com; 
+        connect-src 'self' https://api-iam.intercom.io https://api-ping.intercom.io https://*.intercom.io https://*.intercom-messenger.com https://uploads.intercomcdn.com https://uploads.intercomusercontent.com;
+        font-src 'self' https://js.intercomcdn.com https://fonts.intercomcdn.com https://fonts.googleapis.com https://fonts.gstatic.com;
+        img-src 'self' https://js.intercomcdn.com https://static.intercomassets.com https://uploads.intercomcdn.com https://uploads.intercomusercontent.com https: data:;
+        style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
+        frame-src https://widget.intercom.io;
+    ">
+    
+    <style>
+        /* Simple, clean styling for the POC */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f8f9fa;
+        }
+        
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        
+        .subtitle {
+            color: #7f8c8d;
+            margin-bottom: 30px;
+            font-size: 18px;
+        }
+        
+        .info-section {
+            background: #ecf0f1;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status-loading {
+            background: #f39c12;
+            animation: pulse 2s infinite;
+        }
+        
+        .status-success {
+            background: #27ae60;
+        }
+        
+        .status-error {
+            background: #e74c3c;
+        }
+        
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+        
+        .debug-info {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin: 20px 0;
+            overflow-x: auto;
+        }
+        
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 5px;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background: #2980b9;
+        }
+        
+        .widget-test-area {
+            border: 2px dashed #bdc3c7;
+            padding: 40px;
+            text-align: center;
+            margin: 30px 0;
+            border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>TM Info Session Booking</h1>
+        <p class="subtitle">Intercom Widget Integration - Proof of Concept</p>
+        
+        <div class="info-section">
+            <h3>Widget Status</h3>
+            <p id="widget-status">
+                <span class="status-indicator status-loading"></span>
+                Initializing Intercom widget...
+            </p>
+            <p><strong>Page URL:</strong> <span id="current-url"></span></p>
+            <p><strong>Timestamp:</strong> <span id="timestamp"></span></p>
+        </div>
+        
+        <div class="widget-test-area">
+            <h3>Test the Chat Widget</h3>
+            <p>The Intercom chat widget should appear in the bottom-right corner of your screen.</p>
+            <p>If you don't see it automatically, try these test buttons:</p>
+            
+            <button onclick="testIntercomShow()">Force Show Widget</button>
+            <button onclick="testIntercomHide()">Hide Widget</button>
+            <button onclick="checkIntercomStatus()">Check Status</button>
+        </div>
+        
+        <div class="info-section">
+            <h3>Quick Setup Instructions</h3>
+            <ol>
+                <li><strong>Replace the APP_ID:</strong> Update 'YOUR_APP_ID_HERE' in the script below with your actual Intercom App ID</li>
+                <li><strong>Add your domain:</strong> In your Intercom dashboard, go to Settings → Channels → Messenger → General → Security and add this page's domain to trusted domains</li>
+                <li><strong>Enable the launcher:</strong> Ensure "Show the Messenger Launcher" is enabled in your Intercom settings</li>
+                <li><strong>Test display conditions:</strong> Temporarily remove any URL or user-based display conditions for testing</li>
+            </ol>
+        </div>
+        
+        <div class="debug-info" id="debug-output">
+            Debug information will appear here...
+        </div>
+    </div>
+
+    <script>
+        // Display current page information
+        document.getElementById('current-url').textContent = window.location.href;
+        document.getElementById('timestamp').textContent = new Date().toLocaleString();
+        
+        // Debug logging function
+        function debugLog(message) {
+            const debugOutput = document.getElementById('debug-output');
+            const timestamp = new Date().toLocaleTimeString();
+            debugOutput.innerHTML += `[${timestamp}] ${message}<br>`;
+            debugOutput.scrollTop = debugOutput.scrollHeight;
+            console.log(`[Intercom Debug] ${message}`);
+        }
+        
+        // STEP 1: Configure Intercom settings BEFORE loading the widget
+        // IMPORTANT: Replace 'YOUR_APP_ID_HERE' with your actual Intercom App ID
+        window.intercomSettings = {
+            app_id: 'ed5jgt8o', // TODO: Replace with your actual App ID
+            api_base: 'https://api-iam.intercom.io', // Use https://api-iam.eu.intercom.io for EU workspaces
+            
+            // Basic visitor information for POC
+            name: 'POC Visitor',
+            email: 'poc-test@example.com', // Optional: remove for anonymous visitors
+            
+            // Ensure the launcher appears
+            hide_default_launcher: false,
+            
+            // Custom styling (optional)
+            background_color: '#3498db',
+            action_color: '#2980b9'
+        };
+        
+        debugLog('Intercom settings configured');
+        debugLog('App ID: ' + window.intercomSettings.app_id);
+        
+        // STEP 2: Load the Intercom widget
+        (function() {
+            debugLog('Starting Intercom widget initialization...');
+            
+            var w = window;
+            var ic = w.Intercom;
+            
+            if (typeof ic === "function") {
+                debugLog('Intercom already loaded, updating settings...');
+                ic('reattach_activator');
+                ic('update', w.intercomSettings);
+            } else {
+                debugLog('Loading Intercom for the first time...');
+                
+                var d = document;
+                var i = function() { i.c(arguments); };
+                i.q = [];
+                i.c = function(args) { i.q.push(args); };
+                w.Intercom = i;
+                
+                var l = function() {
+                    debugLog('Creating Intercom script element...');
+                    var s = d.createElement('script');
+                    s.type = 'text/javascript';
+                    s.async = true;
+                    s.src = 'https://widget.intercom.io/widget/' + window.intercomSettings.app_id;
+                    
+                    // Add load and error event listeners
+                    s.onload = function() {
+                        debugLog('Intercom script loaded successfully');
+                        updateWidgetStatus('success', 'Intercom widget loaded successfully');
+                    };
+                    
+                    s.onerror = function() {
+                        debugLog('ERROR: Failed to load Intercom script');
+                        updateWidgetStatus('error', 'Failed to load Intercom widget - check App ID and network');
+                    };
+                    
+                    var x = d.getElementsByTagName('script')[0];
+                    x.parentNode.insertBefore(s, x);
+                    
+                    debugLog('Intercom script element added to page');
+                };
+                
+                // Load when page is ready
+                if (document.readyState === 'complete') {
+                    l();
+                } else if (w.attachEvent) {
+                    w.attachEvent('onload', l);
+                } else {
+                    w.addEventListener('load', l, false);
+                }
+            }
+        })();
+        
+        // Helper function to update widget status display
+        function updateWidgetStatus(status, message) {
+            const statusElement = document.getElementById('widget-status');
+            const indicator = statusElement.querySelector('.status-indicator');
+            
+            // Remove existing status classes
+            indicator.classList.remove('status-loading', 'status-success', 'status-error');
+            indicator.classList.add('status-' + status);
+            
+            statusElement.innerHTML = `<span class="status-indicator status-${status}"></span>${message}`;
+            debugLog('Status updated: ' + message);
+        }
+        
+        // Test functions for manual widget control
+        function testIntercomShow() {
+            if (window.Intercom) {
+                debugLog('Manually showing Intercom widget...');
+                window.Intercom('show');
+            } else {
+                debugLog('ERROR: Intercom not loaded yet');
+                alert('Intercom is not loaded yet. Check your App ID and try again in a few seconds.');
+            }
+        }
+        
+        function testIntercomHide() {
+            if (window.Intercom) {
+                debugLog('Manually hiding Intercom widget...');
+                window.Intercom('hide');
+            } else {
+                debugLog('ERROR: Intercom not loaded yet');
+            }
+        }
+        
+        function checkIntercomStatus() {
+            debugLog('=== Intercom Status Check ===');
+            debugLog('Window.Intercom exists: ' + (typeof window.Intercom !== 'undefined'));
+            debugLog('Settings object: ' + JSON.stringify(window.intercomSettings, null, 2));
+            
+            if (window.Intercom) {
+                try {
+                    // Try to get visitor info
+                    window.Intercom('getVisitorId');
+                    debugLog('Intercom is responsive to API calls');
+                } catch (e) {
+                    debugLog('ERROR calling Intercom API: ' + e.message);
+                }
+            }
+            
+            // Check for common issues
+            if (window.intercomSettings.app_id === 'YOUR_APP_ID_HERE') {
+                debugLog('WARNING: App ID not set! Please replace YOUR_APP_ID_HERE with your actual Intercom App ID');
+                alert('⚠️ Please update the App ID in the code before testing!');
+            }
+        }
+        
+        // Monitor for Intercom-specific errors in console
+        window.addEventListener('error', function(e) {
+            if (e.message && e.message.toLowerCase().includes('intercom')) {
+                debugLog('ERROR: ' + e.message);
+                updateWidgetStatus('error', 'JavaScript error detected - check console');
+            }
+        });
+        
+        // Auto-check status after a delay to see if widget loaded
+        setTimeout(function() {
+            if (typeof window.Intercom === 'undefined') {
+                debugLog('WARNING: Intercom still not loaded after 5 seconds');
+                updateWidgetStatus('error', 'Widget failed to load - check App ID and domain settings');
+            } else {
+                debugLog('Intercom successfully loaded and ready');
+            }
+        }, 5000);
+        
+        debugLog('Page initialization complete');
+    </script>
+</body>
+</html>
